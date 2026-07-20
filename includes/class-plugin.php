@@ -25,7 +25,6 @@ final class Olama_KG_Plugin {
             );
         }
         Olama_KG_DB::install();
-        self::add_capabilities();
         update_option('olama_kg_db_version', OLAMA_KG_VERSION);
     }
 
@@ -62,21 +61,7 @@ final class Olama_KG_Plugin {
             return;
         }
         Olama_KG_DB::install();
-        self::add_capabilities();
         update_option('olama_kg_db_version', OLAMA_KG_VERSION);
-    }
-
-    public static function add_capabilities() {
-        $caps = array('olama_access_kg', 'olama_manage_kg_photo_session', 'olama_manage_kg_graduation_session');
-        foreach (array('administrator', 'editor', 'supervisor') as $role_name) {
-            $role = get_role($role_name);
-            if (!$role) {
-                continue;
-            }
-            foreach ($caps as $cap) {
-                $role->add_cap($cap);
-            }
-        }
     }
 
     public function register_capability_group($groups) {
