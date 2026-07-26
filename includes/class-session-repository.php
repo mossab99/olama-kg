@@ -53,6 +53,32 @@ class Olama_KG_Session_Repository {
         return false !== $wpdb->insert($table, $row);
     }
 
+    /**
+     * Save a complete request atomically so a failed row cannot leave a
+     * partially updated session.
+     */
+    public function save_batch($session_type, $academic_year_id, $semester_id, array $rows) {
+        global $wpdb;
+
+        if (false === $wpdb->query('START TRANSACTION')) {
+            return false;
+        }
+
+        foreach ($rows as $student_uid => $data) {
+            if (!is_array($data) || !$this->save($session_type, $academic_year_id, $semester_id, $student_uid, $data)) {
+                $wpdb->query('ROLLBACK');
+                return false;
+            }
+        }
+
+        if (false === $wpdb->query('COMMIT')) {
+            $wpdb->query('ROLLBACK');
+            return false;
+        }
+
+        return count($rows);
+    }
+
     private function table($session_type) {
         global $wpdb;
         return 'photo' === $session_type

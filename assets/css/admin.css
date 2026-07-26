@@ -16,7 +16,7 @@
 .olama-kg-admin .kg-header p { margin: 6px 0 0; opacity: .82; }
 .olama-kg-admin .kg-header-meta { display: flex; flex-wrap: wrap; gap: 16px; }
 .olama-kg-admin .kg-header-meta span { background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.2); border-radius: 999px; padding: 9px 16px; }
-.olama-kg-admin .kg-filter-grid { display: grid; gap: 20px; grid-template-columns: repeat(3,minmax(0,1fr)); margin: 0 0 30px; }
+.olama-kg-admin .kg-filter-grid { display: grid; gap: 20px; grid-template-columns: repeat(auto-fit,minmax(210px,1fr)); margin: 0 0 30px; }
 .olama-kg-admin .kg-card { background: var(--kg-card); border: 1px solid var(--kg-border); border-radius: 12px; box-shadow: 0 3px 8px rgba(15,23,42,.08); padding: 22px; }
 .olama-kg-admin .kg-card label,.olama-kg-admin .kg-control-group label { color: var(--kg-muted); display: block; font-size: 12px; font-weight: 700; margin-bottom: 8px; text-transform: uppercase; }
 .olama-kg-admin select,.olama-kg-admin input[type="text"] { border: 1px solid #cbd5e1; border-radius: 7px; min-height: 40px; padding: 7px 10px; width: 100%; }

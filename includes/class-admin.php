@@ -54,11 +54,31 @@ class Olama_KG_Admin {
             wp_die(esc_html__('You do not have permission to access Olama KG.', 'olama-kg'), '', array('response' => 403));
         }
         $active_year = Olama_School_Academic::get_active_year();
-        $active_semester = $active_year ? Olama_School_Academic::get_active_semester($active_year->id) : null;
+        $academic_years = Olama_School_Academic::get_years();
+        $selected_year_id = isset($_GET['academic_year_id']) ? absint($_GET['academic_year_id']) : ($active_year ? absint($active_year->id) : 0);
+        $selected_year = $selected_year_id ? Olama_School_Academic::get_year($selected_year_id) : null;
+        if (!$selected_year && $active_year) {
+            $selected_year = $active_year;
+            $selected_year_id = absint($active_year->id);
+        }
+        $semesters = $selected_year ? Olama_School_Academic::get_semesters($selected_year_id) : array();
+        $default_semester = $selected_year ? Olama_School_Academic::get_active_semester($selected_year_id) : null;
+        if (!$default_semester && $semesters) {
+            $default_semester = end($semesters);
+        }
+        $selected_semester_id = isset($_GET['semester_id']) ? absint($_GET['semester_id']) : ($default_semester ? absint($default_semester->id) : 0);
+        $selected_semester = $this->semester_from_list($semesters, $selected_semester_id);
+        if (!$selected_semester && $default_semester) {
+            $selected_semester = $default_semester;
+            $selected_semester_id = absint($default_semester->id);
+        }
         $grades = Olama_School_Grade::get_grades();
         $selected_grade_id = isset($_GET['grade_id']) ? absint($_GET['grade_id']) : 0;
         $selected_section_id = isset($_GET['section_id']) ? absint($_GET['section_id']) : 0;
-        $sections = $selected_grade_id ? Olama_School_Section::get_by_grade($selected_grade_id, $active_year ? $active_year->id : 0) : array();
+        $sections = $selected_grade_id && $selected_year ? Olama_School_Section::get_by_grade($selected_grade_id, $selected_year_id) : array();
+        if (!$this->object_id_in_list($sections, $selected_section_id)) {
+            $selected_section_id = 0;
+        }
         $tabs = $this->allowed_tabs();
         if (!$tabs) {
             wp_die(esc_html__('You do not have access to a KG session type.', 'olama-kg'), '', array('response' => 403));
@@ -69,9 +89,9 @@ class Olama_KG_Admin {
         }
         $students = array();
         $session_data = array();
-        if ($active_year && $active_semester && $selected_grade_id && $selected_section_id) {
-            $students = Olama_School_Student::get_students(array('academic_year_id' => $active_year->id, 'section_id' => $selected_section_id));
-            $session_data = $this->repository->get_for_semester('photo_session' === $active_tab ? 'photo' : 'graduation', $active_semester->id);
+        if ($selected_year && $selected_semester && $selected_grade_id && $selected_section_id) {
+            $students = Olama_School_Student::get_students(array('academic_year_id' => $selected_year_id, 'section_id' => $selected_section_id));
+            $session_data = $this->repository->get_for_semester('photo_session' === $active_tab ? 'photo' : 'graduation', $selected_semester_id);
         }
         include OLAMA_KG_PATH . 'admin-views/sessions.php';
     }
@@ -86,6 +106,8 @@ class Olama_KG_Admin {
         $url = add_query_arg(array(
             'page' => 'olama-kg',
             'tab' => $tab,
+            'academic_year_id' => isset($_POST['academic_year_id']) ? absint($_POST['academic_year_id']) : 0,
+            'semester_id' => isset($_POST['semester_id']) ? absint($_POST['semester_id']) : 0,
             'grade_id' => isset($_POST['grade_id']) ? absint($_POST['grade_id']) : 0,
             'section_id' => isset($_POST['section_id']) ? absint($_POST['section_id']) : 0,
             is_wp_error($result) ? 'kg_error' : 'kg_saved' => '1',
@@ -122,30 +144,60 @@ class Olama_KG_Admin {
             return new WP_Error('forbidden', __('You are not allowed to update this KG session.', 'olama-kg'));
         }
         $section_id = isset($request['section_id']) ? absint($request['section_id']) : 0;
+        $grade_id = isset($request['grade_id']) ? absint($request['grade_id']) : 0;
+        $academic_year_id = isset($request['academic_year_id']) ? absint($request['academic_year_id']) : 0;
         $semester_id = isset($request['semester_id']) ? absint($request['semester_id']) : 0;
-        $active_year = Olama_School_Academic::get_active_year();
-        $active_semester = $active_year ? Olama_School_Academic::get_active_semester($active_year->id) : null;
-        if (!$section_id || !$active_year || !$active_semester || $semester_id !== absint($active_semester->id)) {
-            return new WP_Error('invalid_context', __('The active academic year, semester, or section is invalid.', 'olama-kg'));
+        $academic_year = $academic_year_id ? Olama_School_Academic::get_year($academic_year_id) : null;
+        $semester = $semester_id ? Olama_School_Academic::get_semester($semester_id) : null;
+        $section = $section_id ? Olama_School_Section::get_section($section_id) : null;
+        if (
+            !$grade_id || !$academic_year || !$semester || !$section ||
+            absint($semester->academic_year_id) !== $academic_year_id ||
+            absint($section->academic_year_id) !== $academic_year_id ||
+            absint($section->grade_id) !== $grade_id
+        ) {
+            return new WP_Error('invalid_context', __('The academic year, semester, grade, or section is invalid.', 'olama-kg'));
         }
-        $students = Olama_School_Student::get_students(array('academic_year_id' => $active_year->id, 'section_id' => $section_id));
+        $students = Olama_School_Student::get_students(array('academic_year_id' => $academic_year_id, 'section_id' => $section_id));
         $allowed = array_fill_keys(wp_list_pluck($students, 'student_uid'), true);
         $data = isset($request['kg_data']) && is_array($request['kg_data']) ? $request['kg_data'] : array();
-        $saved = 0;
+        $rows = array();
         foreach ($data as $uid => $row) {
             $uid = sanitize_text_field($uid);
             if (!isset($allowed[$uid]) || !is_array($row)) {
                 continue;
             }
-            if (!$this->repository->save($type, $active_year->id, $semester_id, $uid, $row)) {
-                return new WP_Error('database_error', __('A KG session row could not be saved.', 'olama-kg'));
-            }
-            $saved++;
+            $rows[$uid] = $row;
+        }
+        $saved = $this->repository->save_batch($type, $academic_year_id, $semester_id, $rows);
+        if (false === $saved) {
+            return new WP_Error('database_error', __('The KG session could not be saved; no rows were changed.', 'olama-kg'));
         }
         if (class_exists('Olama_Core_Logger')) {
             Olama_Core_Logger::log('kg_session_saved', sprintf('Saved %d %s KG session rows.', $saved, $type), 'kg');
         }
         return $saved;
+    }
+
+    private function semester_from_list(array $semesters, $semester_id) {
+        foreach ($semesters as $semester) {
+            if (absint($semester->id) === absint($semester_id)) {
+                return $semester;
+            }
+        }
+        return null;
+    }
+
+    private function object_id_in_list(array $objects, $id) {
+        if (!$id) {
+            return false;
+        }
+        foreach ($objects as $object) {
+            if (isset($object->id) && absint($object->id) === absint($id)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private function allowed_tabs() {

@@ -3,7 +3,7 @@
  * Plugin Name: Olama KG
  * Plugin URI: https://olama.online
  * Description: Photo and graduation session management for Olama kindergarten students.
- * Version: 1.0.0
+ * Version: 1.1.0
  * Author: Olama
  * Text Domain: olama-kg
  * Domain Path: /languages
@@ -14,7 +14,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('OLAMA_KG_VERSION', '1.0.0');
+define('OLAMA_KG_VERSION', '1.1.0');
 define('OLAMA_KG_FILE', __FILE__);
 define('OLAMA_KG_PATH', plugin_dir_path(__FILE__));
 define('OLAMA_KG_URL', plugin_dir_url(__FILE__));

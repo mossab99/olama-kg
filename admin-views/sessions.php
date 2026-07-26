@@ -6,7 +6,7 @@ if (!defined('ABSPATH')) {
 
 $is_photo = 'photo_session' === $active_tab;
 $session_type = $is_photo ? 'photo' : 'graduation';
-$semester_id = $active_semester ? absint($active_semester->id) : 0;
+$semester_id = $selected_semester ? absint($selected_semester->id) : 0;
 ?>
 <div class="wrap olama-kg-admin">
     <div class="kg-page">
@@ -16,8 +16,8 @@ $semester_id = $active_semester ? absint($active_semester->id) : 0;
                 <p><?php esc_html_e('Manage and track kindergarten photo and graduation sessions.', 'olama-kg'); ?></p>
             </div>
             <div class="kg-header-meta">
-                <span><strong><?php esc_html_e('Academic Year:', 'olama-kg'); ?></strong> <?php echo esc_html($active_year ? $active_year->year_name : '—'); ?></span>
-                <span><strong><?php esc_html_e('Semester:', 'olama-kg'); ?></strong> <?php echo esc_html($active_semester ? $active_semester->semester_name : '—'); ?></span>
+                <span><strong><?php esc_html_e('Academic Year:', 'olama-kg'); ?></strong> <?php echo esc_html($selected_year ? $selected_year->year_name : '—'); ?></span>
+                <span><strong><?php esc_html_e('Semester:', 'olama-kg'); ?></strong> <?php echo esc_html($selected_semester ? $selected_semester->semester_name : '—'); ?></span>
             </div>
         </header>
 
@@ -27,16 +27,34 @@ $semester_id = $active_semester ? absint($active_semester->id) : 0;
             <div class="notice notice-error is-dismissible"><p><?php esc_html_e('The KG session changes could not be saved.', 'olama-kg'); ?></p></div>
         <?php endif; ?>
 
-        <?php if (!$active_year || !$active_semester): ?>
+        <?php if (!$selected_year || !$selected_semester): ?>
             <div class="kg-alert kg-alert-warning">
-                <strong><?php esc_html_e('Academic setup required', 'olama-kg'); ?></strong>
-                <p><?php esc_html_e('Set an active academic year and semester in Olama School before managing KG sessions.', 'olama-kg'); ?></p>
+                <strong><?php esc_html_e('Academic selection required', 'olama-kg'); ?></strong>
+                <p><?php esc_html_e('Create an academic year and semester in Olama School, then select them here.', 'olama-kg'); ?></p>
             </div>
         <?php endif; ?>
 
         <form method="get" class="kg-filter-grid">
             <input type="hidden" name="page" value="olama-kg">
             <input type="hidden" name="tab" value="<?php echo esc_attr($active_tab); ?>">
+            <div class="kg-card">
+                <label for="kg-academic-year"><?php esc_html_e('Academic Year', 'olama-kg'); ?></label>
+                <select id="kg-academic-year" name="academic_year_id" data-auto-submit>
+                    <option value=""><?php esc_html_e('— Select Academic Year —', 'olama-kg'); ?></option>
+                    <?php foreach ($academic_years as $academic_year): ?>
+                        <option value="<?php echo esc_attr($academic_year->id); ?>" <?php selected($selected_year_id, $academic_year->id); ?>><?php echo esc_html($academic_year->year_name); ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+            <div class="kg-card">
+                <label for="kg-semester"><?php esc_html_e('Semester', 'olama-kg'); ?></label>
+                <select id="kg-semester" name="semester_id" data-auto-submit>
+                    <option value=""><?php esc_html_e('— Select Semester —', 'olama-kg'); ?></option>
+                    <?php foreach ($semesters as $semester): ?>
+                        <option value="<?php echo esc_attr($semester->id); ?>" <?php selected($selected_semester_id, $semester->id); ?>><?php echo esc_html($semester->semester_name); ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
             <div class="kg-card">
                 <label for="kg-grade"><?php esc_html_e('Grade', 'olama-kg'); ?></label>
                 <select id="kg-grade" name="grade_id" data-auto-submit>
@@ -62,20 +80,30 @@ $semester_id = $active_semester ? absint($active_semester->id) : 0;
 
         <nav class="kg-tabs" aria-label="<?php esc_attr_e('KG session types', 'olama-kg'); ?>">
             <?php foreach ($tabs as $tab_id => $tab_label):
-                $url = add_query_arg(array('page' => 'olama-kg', 'tab' => $tab_id, 'grade_id' => $selected_grade_id, 'section_id' => $selected_section_id), admin_url('admin.php'));
+                $url = add_query_arg(array(
+                    'page' => 'olama-kg',
+                    'tab' => $tab_id,
+                    'academic_year_id' => $selected_year_id,
+                    'semester_id' => $selected_semester_id,
+                    'grade_id' => $selected_grade_id,
+                    'section_id' => $selected_section_id,
+                ), admin_url('admin.php'));
             ?>
                 <a class="kg-tab<?php echo $active_tab === $tab_id ? ' is-active' : ''; ?>" href="<?php echo esc_url($url); ?>"><?php echo esc_html($tab_label); ?></a>
             <?php endforeach; ?>
         </nav>
 
         <section class="kg-content">
-            <?php if (!$selected_grade_id || !$selected_section_id): ?>
+            <?php if (!$selected_year || !$selected_semester): ?>
+                <div class="kg-empty"><span class="dashicons dashicons-calendar-alt"></span><h2><?php esc_html_e('Academic selection required', 'olama-kg'); ?></h2><p><?php esc_html_e('Select an academic year and semester to manage students.', 'olama-kg'); ?></p></div>
+            <?php elseif (!$selected_grade_id || !$selected_section_id): ?>
                 <div class="kg-empty"><span class="dashicons dashicons-search"></span><h2><?php esc_html_e('Selection required', 'olama-kg'); ?></h2><p><?php esc_html_e('Select a grade and section to manage students.', 'olama-kg'); ?></p></div>
             <?php elseif (!$students): ?>
                 <div class="kg-empty"><span class="dashicons dashicons-groups"></span><h2><?php esc_html_e('No students found', 'olama-kg'); ?></h2><p><?php esc_html_e('There are no students enrolled in the selected section.', 'olama-kg'); ?></p></div>
             <?php else: ?>
                 <form method="post" id="olama-kg-session-form" data-session-type="<?php echo esc_attr($session_type); ?>">
                     <input type="hidden" name="session_type" value="<?php echo esc_attr($session_type); ?>">
+                    <input type="hidden" name="academic_year_id" value="<?php echo esc_attr($selected_year_id); ?>">
                     <input type="hidden" name="semester_id" value="<?php echo esc_attr($semester_id); ?>">
                     <input type="hidden" name="grade_id" value="<?php echo esc_attr($selected_grade_id); ?>">
                     <input type="hidden" name="section_id" value="<?php echo esc_attr($selected_section_id); ?>">

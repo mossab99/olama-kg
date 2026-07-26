@@ -32,6 +32,7 @@ final class Olama_KG_Plugin {
         load_plugin_textdomain('olama-kg', false, dirname(plugin_basename(OLAMA_KG_FILE)) . '/languages');
         add_action('admin_notices', array($this, 'dependency_notice'));
         add_filter('olama_core_capability_groups', array($this, 'register_capability_group'));
+        add_action('olama_users_register_modules', array($this, 'register_users_module'), 30);
         add_filter('olama_dashboard_cards', array($this, 'register_hub_card'), 20);
 
         $this->available = $this->dependencies_available();
@@ -44,6 +45,7 @@ final class Olama_KG_Plugin {
         if (is_admin()) {
             new Olama_KG_Admin(new Olama_KG_Session_Repository());
             add_action('admin_init', array($this, 'maybe_update_schema'), 5);
+            add_action('admin_init', array($this, 'cleanup_orphaned_sessions'), 6);
         }
     }
 
@@ -74,6 +76,43 @@ final class Olama_KG_Plugin {
             ),
         );
         return $groups;
+    }
+
+    /**
+     * Register tab-level permissions explicitly with Olama Users.
+     *
+     * These actions are not WordPress submenu pages, so automatic menu
+     * discovery cannot expose them in the capabilities matrix.
+     */
+    public function register_users_module() {
+        if (!function_exists('olama_users_register_module')) {
+            return;
+        }
+
+        olama_users_register_module(array(
+            'id' => 'olama_kg',
+            'plugin' => 'olama-kg',
+            'label' => __('Olama KG', 'olama-kg'),
+            'capability' => 'olama_access_kg',
+            'items' => array(
+                array(
+                    'id' => 'olama_kg.photo_session',
+                    'type' => 'tab',
+                    'label' => __('Photo Session', 'olama-kg'),
+                    'capability' => 'olama_manage_kg_photo_session',
+                ),
+                array(
+                    'id' => 'olama_kg.graduation_session',
+                    'type' => 'tab',
+                    'label' => __('Graduation Session', 'olama-kg'),
+                    'capability' => 'olama_manage_kg_graduation_session',
+                ),
+            ),
+        ));
+    }
+
+    public function cleanup_orphaned_sessions() {
+        Olama_KG_DB::cleanup_orphans();
     }
 
     public function dependency_notice() {
